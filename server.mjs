@@ -50,24 +50,28 @@ export function createApp({ obs, power, auth, port, log = () => {}, laptop, lock
   // With a certificate, a phone counts only over the link it was paired on: once it is paired encrypted, nothing is accepted in the open.
   const via = req => away?.covers(req.socket) ? away.last(req.socket.remoteAddress) : null, faraway = req => { const v = via(req); return !!v && !v.home; };
   const enc = req => !!req.socket.encrypted, web = req => enc(req) ? 'https' : 'http';
-  const paired = req => { const p = auth.check((enc(req) ? /(?:^|;\s*)__Host-obsremote=([\w-]+)/ : /(?:^|;\s*)obsremote=([\w-]+)/).exec(req.headers.cookie ?? '')?.[1]), v = via(req); return p && !!p.secure === enc(req) && (p.node ?? null) === (v?.node ?? null) ? p : null; }; // a key made for the tunnel is worth nothing outside it, or on another device in it
+  const paired = req => { const p = auth.check(keyOf(req)), v = via(req); return p && !!p.secure === enc(req) && (p.node ?? null) === (v?.node ?? null) ? p : null; }; // a key made for the tunnel is worth nothing outside it, or on another device in it
+  // Lax, so the key also comes along when the phone opens the installed app. Other sites gain nothing: everything under /api/ refuses them (see below).
+  const keep = (req, token) => ({ 'set-cookie': `${enc(req) ? '__Host-' : ''}obsremote=${token}; Path=/; ${enc(req) ? 'Secure; ' : ''}HttpOnly; SameSite=Lax; Max-Age=34560000` }), keyOf = req => (enc(req) ? /(?:^|;\s*)__Host-obsremote=([\w-]+)/ : /(?:^|;\s*)obsremote=([\w-]+)/).exec(req.headers.cookie ?? '')?.[1];
+  const told = new Map(), turned = (req, tunnel) => { if (req.url !== '/' || req.method !== 'GET') return; const m = `no answer: opened over ${tunnel ? 'the tunnel' : 'Wi-Fi'}, ${enc(req) ? 'encrypted' : 'not encrypted'}, ${keyOf(req) ? 'with a key that is not valid here' : 'without a key'}`; if (Date.now() - (told.get(m) ?? 0) > 60e3) { told.set(m, Date.now()); log(m); } }; // why a page stayed empty, at most once a minute each
   const OPENLY = ['/secure', '/cert', '/inter.woff2', '/icon-192.png']; // all that a phone being set up can get without encryption
   const handle = async (req, res) => {
     try {
       const from = req.socket.remoteAddress, tunnel = !!away?.covers(req.socket), v = tunnel && await away.check(from), local = !tunnel && isLoopback(from), far = tunnel && !v.home;
       if (tunnel ? !v.ok || !enc(req) : !onOwnNetwork(from)) return req.socket.destroy();
-      if (!local && !paired(req) && (!auth.welcome() || far || (tls && !enc(req) && !(req.method === 'GET' && OPENLY.includes(req.url))))) return req.socket.destroy(); // no answer at all to anyone but the owner's phone
+      if (!local && !paired(req) && (!auth.welcome() || far || (tls && !enc(req) && !(req.method === 'GET' && OPENLY.includes(req.url))))) return turned(req, tunnel), req.socket.destroy(); // no answer at all to anyone but the owner's phone
       // Refuse unknown host names, so a web page elsewhere can't aim a made-up name at this computer.
       const h = (req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '');
       if (!known(h)) return send(res, 421, { error: 'Unknown address.' });
       const { pathname: url, searchParams } = new URL(req.url, 'http://x');
 
+      if (url.startsWith('/api/') && url !== '/api/ping' && !['same-origin', 'none', undefined].includes(req.headers['sec-fetch-site'])) return send(res, 403, { error: 'Refused.' });
       if (req.method === 'GET') {
         if (url === '/api/ping') return send(res, 200, { ok: true, ...((auth.welcome() || paired(req)) && { host }) }, undefined, { 'access-control-allow-origin': '*' });
         if (tls && url === '/secure') return send(res, 200, String(pub('secure.html')).replace('TUNNEL', String(!!(away?.active && away.address()))).replace('AT', JSON.stringify([...(away?.active && away.address() ? [`https://${away.address()}:${port}`] : []), `https://${host}.local:${port}`, ...(mainAddress() ? [`https://${mainAddress()}:${port}`] : [])])), 'text/html; charset=utf-8', { 'content-security-policy': `default-src 'self' 'unsafe-inline'; connect-src https:; frame-ancestors 'none'; base-uri 'none'` });
         if (tls && url === '/cert') return send(res, 200, tls.ca, 'application/x-x509-ca-cert', { 'content-disposition': 'attachment; filename="Deskhand.crt"' });
         if (FILES[url]) return send(res, 200, pub(FILES[url][0]), FILES[url][1],
-          url === '/' ? { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; connect-src 'self' " + (enc(req) ? `wss://${req.headers.host}` : `http://${host}.local:${port} ws://${req.headers.host}`) } : url === '/inter.woff2' ? { 'cache-control': 'max-age=31536000, immutable' } : {});
+          url === '/' ? { ...(paired(req) && keep(req, keyOf(req))), 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; connect-src 'self' " + (enc(req) ? `wss://${req.headers.host}` : `http://${host}.local:${port} ws://${req.headers.host}`) } : url === '/inter.woff2' ? { 'cache-control': 'max-age=31536000, immutable' } : {});
       } else if (req.method === 'POST') {
         const o = req.headers.origin;
         if (req.headers['x-obs-remote'] !== '1' || (o && o !== `${web(req)}://${req.headers.host}`)) return send(res, 403, { error: 'Refused.' });
@@ -103,7 +107,7 @@ export function createApp({ obs, power, auth, port, log = () => {}, laptop, lock
         const { pin, name } = await read(req), before = auth.phones, old = before.map(p => p.id), r = auth.pair(pin, name, enc(req) ? { secure: true, ...(net.isIP(h) && { byIp: true }), ...(tunnel && { node: v.node }) } : {});
         if (r.error) { log('wrong or old PIN from ' + v4(from)); return send(res, 403, r); }
         log('device paired' + (enc(req) ? ', encrypted' : '')); old.forEach(drop); if (enc(req) && before.some(p => !p.secure)) lock?.forget(); // the old PIN was sent in the open, so a new one is chosen
-        return send(res, 200, { ok: true }, undefined, { 'set-cookie': `${enc(req) ? '__Host-' : ''}obsremote=${r.token}; Path=/; ${enc(req) ? 'Secure; ' : ''}HttpOnly; SameSite=Strict; Max-Age=34560000` });
+        return send(res, 200, { ok: true }, undefined, keep(req, r.token));
       }
       if (url.startsWith('/api/')) {
         const phone = paired(req);

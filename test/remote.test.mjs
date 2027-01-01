@@ -26,7 +26,7 @@ test('nothing works before pairing', async () => { const a = await up();
 test('pair, start, stop, then remove the phone', async () => { const a = await up();
   const { pin } = JSON.parse((await a.ask('GET', '/pair/state')).body);
   const r = await a.ask('POST', '/api/pair', { body: { pin, name: 'P' } }); assert.equal(r.status, 200);
-  const sc = r.headers['set-cookie'][0]; assert.match(sc, /HttpOnly; SameSite=Strict/); const headers = { cookie: sc.split(';')[0] };
+  const sc = r.headers['set-cookie'][0]; assert.match(sc, /HttpOnly; SameSite=Lax/); const headers = { cookie: sc.split(';')[0] };
   assert.ok(!readFileSync(a.auth.file, 'utf8').includes(headers.cookie.split('=')[1]), 'key must not be stored in plain text');
   assert.equal((await a.ask('POST', '/api/start', { headers })).status, 200); assert.equal((await a.ask('POST', '/api/stop', { headers })).status, 200);
   assert.deepEqual(a.obs.calls, ['start', 'stop']);
