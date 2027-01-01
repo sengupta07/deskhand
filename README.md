@@ -23,7 +23,7 @@ You need both devices on the same Wi-Fi. Deskhand is tested on Windows 11 with a
 To use it over mobile data too, say yes when setup offers Tailscale. It's a free app that makes a private tunnel between your phone and your laptop, so nothing is opened to the internet.
 
 1. Setup installs it on the laptop and opens the sign-in page. Use your own account.
-2. The steps on your phone include a link to the Tailscale app. Sign in with the same account.
+2. The steps on your phone include a link to the Tailscale app. Sign in with the same account. Stay on your Wi-Fi until the phone is paired.
 
 You can also add it later: open **Deskhand** from the Start menu. The page shows a tick for each step that is done, and a button for the next one.
 

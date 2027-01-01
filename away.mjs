@@ -44,13 +44,14 @@ export class Away extends EventEmitter {
   used() { this.set.wrong = 0; this.set.last = new Date(this.now()).toISOString(); this.save(); }
   // For the computer's own page: is Tailscale here, signed in, let through by Windows, and is the owner's phone in it?
   async look() {
-    if (this.saw && this.saw.until > this.now()) return this.saw; let state = 'missing', phone = 'none';
+    if (this.saw && this.saw.until > this.now()) return this.saw; let state = 'missing', phone = 'none', home = null;
     try {
       const s = await this.status(); state = s.BackendState === 'Running' && this.address() ? 'ready' : 'signin';
       const mine = state === 'ready' ? Object.values(s.Peer ?? {}).filter(p => p.UserID === s.Self?.UserID && /^(android|ios)$/i.test(p.OS ?? '') && !p.Expired) : []; if (mine.length) phone = mine.some(p => p.Online) ? 'on' : 'off';
+      const at = mine.filter(p => p.Online && p.CurAddr); if (at.length) home = at.some(p => this.near(p.CurAddr)); // null: not known yet
       if (state === 'ready' && !(this.open ||= await this.wall())) state = 'blocked';
     } catch (e) { if (e.code !== 'ENOENT') state = 'signin'; }
-    return this.saw = { state, phone, until: this.now() + 2000 };
+    return this.saw = { state, phone, home, until: this.now() + 2000 };
   }
   async state() { return (await this.look()).state; }
 }
