@@ -81,12 +81,12 @@ if ($Check) { Say 'Login: would start Deskhand when you log in, and add it to th
 
 if ($Away) { Say 'Go back to the Deskhand page to finish.' Green; Start-Sleep 4; exit 0 }
 Say ('Login: ' + (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$here\setup-startup.ps1")); if ($LASTEXITCODE) { exit 1 }
-$up = $false; for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-WebRequest "http://localhost:$port/api/ping" -UseBasicParsing -TimeoutSec 1 | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 250 } }
+$up = $false; for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-WebRequest "http://127.0.0.1:$port/api/ping" -UseBasicParsing -TimeoutSec 3 | Out-Null; $up = $true } catch { Start-Sleep -Milliseconds 250 } }
 if (-not $up) { Say "It did not start. The reason should be in $here\data\helper.log" Red; exit 1 }
 if ($tunnel -and -not $was) {
-  $now = Invoke-RestMethod "http://localhost:$port/pair/state"
+  $now = Invoke-RestMethod "http://127.0.0.1:$port/pair/state"
   if ($now.phones.Count) { Say 'Away from home: ready. Turn it on with your PIN, on the page that opens.' Green }
-  else { try { Invoke-RestMethod "http://localhost:$port/pair/away" -Method Post -Headers @{ 'x-obs-remote' = '1' } -Body '{"on":true}' | Out-Null; Say 'Away from home: on. The steps on your phone include Tailscale.' Green } catch { Say 'Away from home: not on yet. Use Turn on, on the page that opens.' Yellow } }
+  else { try { Invoke-RestMethod "http://127.0.0.1:$port/pair/away" -Method Post -Headers @{ 'x-obs-remote' = '1' } -Body '{"on":true}' | Out-Null; Say 'Away from home: on. The steps on your phone include Tailscale.' Green } catch { Say 'Away from home: not on yet. Use Turn on, on the page that opens.' Yellow } }
 }
 Say 'Ready. Scan the code that opens now with your phone.' Green
 Start-Process "http://localhost:$port/pair"
