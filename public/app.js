@@ -306,23 +306,42 @@ thumb.addEventListener('click', e => { if (e.detail === 0) turnOff(); }); // key
 
 /* ---------- connection and pairing ---------- */
 function listen() { es?.close(); es = new EventSource('/api/events'); es.onmessage = e => take(JSON.parse(e.data)); es.addEventListener('levels', e => levels(JSON.parse(e.data))); }
-let trying = 0; // one connection attempt at a time; the timer below repeats it
+let trying = 0, fresh = false, choosing = false; // one connection attempt at a time; the timers below repeat it. Nothing on screen goes away before the next thing is there
 async function begin() {
   if (Date.now() - trying < 3000) return;
   trying = Date.now();
   try {
     const r = await fetch('/api/state', { cache: 'no-store', signal: AbortSignal.timeout(2900) });
     if (r.status === 401) return showPair();
-    const j = await r.json(); if (j.shut) return showFront(j); $('pair').hidden = $('front').hidden = true; $('remote').hidden = false; take(j); listen(); connect();
+    const j = await r.json(); if (j.shut) { showFront(j); return 'shut'; } if (choosing) return 'open';
+    if (fresh && j.anywhere?.on && !j.pin?.set) { fresh = false; return firstPin(j); } // it would stay closed away from home without one
+    fresh = false; $('pair').hidden = $('front').hidden = true; $('frontGate').replaceChildren(); $('frontGate').dataset.for = ''; $('remote').hidden = false; take(j); listen(); connect(); return 'open';
   } catch {}
 }
 const cells = () => { const v = $('pin').value; $('boxes').querySelectorAll('b').forEach((b, i) => { text(b, v[i] ?? ''); b.className = i === Math.min(v.length, 5) ? 'at' : ''; }); };
 // Opened from outside the home: nothing is shown, not even whether it is recording, before the PIN.
 function showFront(j) {
-  es?.close(); hang(); stats = null; $('remote').hidden = $('pair').hidden = true; if (!$('front').hidden) return; st = { ...j, anywhere: { far: true } }; $('front').hidden = false; body.dataset.s = 'ready';
-  if (j.pin.set) pinPad($('frontGate'), () => { $('front').hidden = true; $('frontGate').replaceChildren(); trying = 0; begin(); }); else { const say = make('div', 'say'); say.append(line('headline', 'Choose a PIN at home first', 'h2'), line('sub', 'Away from home, this only opens with your PIN.', 'p')); $('frontGate').replaceChildren(say); }
+  es?.close(); hang(); stats = null; choosing = false; $('remote').hidden = $('pair').hidden = true; $('front').hidden = false; body.dataset.s = 'ready'; st = { ...j, anywhere: { far: true } };
+  const box = $('frontGate'), want = j.pin.set ? 'pin' : 'none'; if (box.dataset.for === want) return; box.dataset.for = want;
+  if (j.pin.set) return pinPad(box, () => { trying = 0; begin(); });
+  const say = make('div', 'say'), sub = line('sub', 'Away from home, this only opens with your PIN. On your home Wi-Fi it opens by itself.', 'p'), b = line('pill headline', 'Try again', 'button'); b.type = 'button';
+  b.onclick = async () => { b.disabled = true; text(b, 'Checking'); const r = await refresh(); b.disabled = false; text(b, 'Try again'); if (r !== 'open') text(sub, r === 'shut' ? 'You still seem to be away. Turn on Wi-Fi on this phone, wait a few seconds, and try again.' : 'Can’t reach the computer. Check that Wi-Fi and Tailscale are on.'); };
+  say.append(line('headline', 'Choose a PIN at home first', 'h2'), sub); box.replaceChildren(say, b);
 }
-setInterval(async () => { if ($('front').hidden || document.hidden) return; try { const r = await fetch('/api/state', { cache: 'no-store' }); if (r.ok && !(await r.json()).shut && !$('front').hidden) { $('front').hidden = true; trying = 0; begin(); } } catch {} }, 3000); // back home: no PIN needed after all
+function firstPin(j) {
+  choosing = true; st = j; $('remote').hidden = $('pair').hidden = true; $('front').hidden = false; const box = $('frontGate'), go = () => { choosing = false; trying = 0; begin(); }; box.dataset.for = 'first';
+  pinPad(box, go); text(box.querySelector('.sub'), 'You need it to open this away from home. It also protects typing, files and closing apps.'); const later = line('later', 'Later', 'button'); later.type = 'button'; later.onclick = go; box.append(later); return 'open';
+}
+setInterval(() => { if (!$('front').hidden && !document.hidden && !choosing) begin(); }, 1000); // back home: no PIN needed after all
+const refresh = () => { trying = 0; return begin(); };
+// Pull down to refresh. The page follows the finger, and a full pull asks the computer for everything again.
+{ const el = make('div', 'pull', SPIN + '<p class="sub"></p>'), NEED = 72; el.setAttribute('role', 'status'); body.append(el); let y0 = null, x0 = 0, d = 0, busy = false;
+  const put = v => { d = v; el.style.setProperty('--d', v + 'px'); body.style.setProperty('--pulled', v + 'px'); el.style.setProperty('--o', Math.min(1, v / NEED)); el.classList.toggle('ready', v >= NEED); };
+  const rest = () => { el.classList.remove('on', 'held'); put(0); };
+  addEventListener('touchstart', e => { y0 = null; if (busy || e.touches.length !== 1 || scrollY > 0 || document.querySelector('dialog[open]') || e.target.closest('.pad,.desk,.clicks,.shutter,.slide,.got,input,textarea,select')) return; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchmove', e => { if (y0 === null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0; if (e.touches.length > 1 || scrollY > 0 || (!d && (dy < -8 || Math.abs(dx) > Math.max(10, dy)))) { y0 = null; return rest(); } if (dy < 12) return put(0); text(el.lastChild, ''); el.classList.add('on', 'held'); const was = d; put(150 * (1 - Math.exp(-(dy - 12) / 170))); if (was < NEED && d >= NEED) buzz(8); }, { passive: true });
+  addEventListener('touchcancel', () => { y0 = null; if (!busy) rest(); });
+  addEventListener('touchend', async () => { if (y0 === null) return; y0 = null; if (d < NEED) return rest(); busy = true; el.classList.remove('held'); el.classList.add('going'); put(NEED); const [r] = await Promise.all([refresh(), nap(450)]); if (r === 'open' && !$('remote').hidden) entered?.(); el.classList.remove('going'); if (!r) { text(el.lastChild, 'Can’t reach the computer'); await nap(1600); } busy = false; rest(); }); }
 function showPair() { es?.close(); hang(); $('remote').hidden = true; $('pair').hidden = false; body.dataset.s = 'ready'; cells(); }
 let pairing = false;
 async function pair(pin) {
@@ -330,13 +349,13 @@ async function pair(pin) {
   try {
     const m = /Android[^;)]*; ([^;)]+)/.exec(navigator.userAgent)?.[1];
     const r = await post('/api/pair', { pin, name: m && m !== 'K' ? m : /Android/.test(navigator.userAgent) ? 'Android phone' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'iPad' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : /Windows/.test(navigator.userAgent) ? 'Windows computer' : /CrOS/.test(navigator.userAgent) ? 'Chromebook' : /Linux/.test(navigator.userAgent) ? 'Linux computer' : 'Browser' });
-    if (r.ok) { trying = 0; return await begin(); }
+    if (r.ok) { trying = 0; fresh = true; return await begin(); }
     text($('perr'), (await r.json()).error); $('pin').value = ''; cells();
   } catch { text($('perr'), 'Can’t reach the computer. Check that both are on the same Wi-Fi.'); } finally { pairing = false; }
 }
 $('pin').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); cells(); if (e.target.value.length === 6) pair(e.target.value); };
 $('form').onsubmit = e => { e.preventDefault(); pair($('pin').value); };
-document.addEventListener('visibilitychange', () => { if (!$('front').hidden) { if (!document.hidden) { $('front').hidden = true; trying = 0; begin(); } return; } if ($('remote').hidden) return; if (document.hidden) { es?.close(); released?.(); hang(); if (tab === 'record') show('record', 'main'); } else { trying = 0; begin(); } }); // nothing is sent to a phone in a pocket
+document.addEventListener('visibilitychange', () => { if (!$('front').hidden) { if (!document.hidden && !choosing) refresh(); return; } if ($('remote').hidden) return; if (document.hidden) { es?.close(); released?.(); hang(); if (tab === 'record') show('record', 'main'); } else { trying = 0; begin(); } }); // nothing is sent to a phone in a pocket
 const remark = () => { for (const b of document.querySelectorAll('.seg>div')) { b.dataset.at = ''; mark(b); } }; let released;
 addEventListener('resize', remark); document.fonts?.ready.then(remark);
 setInterval(() => { if (!$('remote').hidden) { draw(); if (st) connect(); see(); if (!document.hidden && (!st || es?.readyState === 2 || Date.now() - seen > 9000)) begin(); } }, 250);

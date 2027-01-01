@@ -29,6 +29,8 @@ Computer:       battery, processor, graphics, memory and storage; the busiest ap
                 Dark screens: black with the backlight down, until the mouse or keyboard is touched. Brightness: each monitor on its own.
                 Turn off: saves a recording first, then hibernates, so your open apps are kept.
 The PIN:        four digits, chosen on your device the first time. It asks again after 10 minutes without use, and every time you open it away from home.
+                Choose it before you leave home. Without one, nothing opens away from home.
+Refresh:        pull down on any page.
 Won't work:     it can't wake or start the computer. Windows blocks the touchpad and keyboard on the lock screen
                 and in apps running as administrator.
 Starts itself:  Windows task "Deskhand", at login. Log: data\helper.log

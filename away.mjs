@@ -32,7 +32,7 @@ export class Away extends EventEmitter {
       const s = await this.status(), me = s.Self, p = Object.values(s.Peer ?? {}).find(x => x.TailscaleIPs?.includes(ip));
       if (s.BackendState === 'Running' && p?.ID && me?.UserID && p.UserID === me.UserID && p.ID !== me.ID && !p.Tags?.length && !me.Tags?.length && !p.ShareeNode && !p.Expired) r = { ok: true, node: p.ID, home: this.near(p.CurAddr) };
     } catch (e) { this.log('tunnel: ' + e.message); }
-    if (!this.active) return no; if (this.known.size > 50) this.known.clear(); r = { ...r, until: this.now() + 10e3 }; this.known.set(ip, r); return r;
+    if (!this.active) return no; if (this.known.size > 50) this.known.clear(); if (r.ok && r.home !== this.seenHome) { this.seenHome = r.home; this.log('phone: ' + (r.home ? 'at home' : 'away from home')); } r = { ...r, until: this.now() + (r.ok && !r.home ? 2e3 : 10e3) }; this.known.set(ip, r); return r; // away: look again soon, so coming home shows at once
   }
   last(ip) { return (this.active && this.known.get(v4(ip))) || { ok: false, home: false, node: null }; }
   near(addr) { // straight over the home Wi-Fi, not from outside
