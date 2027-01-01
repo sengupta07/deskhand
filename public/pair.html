@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pair your phone with Deskhand</title>
+<link rel="icon" href="/icon-192.png"><link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{--font:-apple-system,"SF Pro Text",Inter,"Segoe UI",sans-serif;--second:#EBEBF599;color-scheme:dark;background:#000}
+body{min-height:100vh;display:grid;place-items:center;padding:40px 32px;color:#fff;font:400 1.0625rem/1.5rem var(--font);letter-spacing:-.014em;font-optical-sizing:auto;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:58rem;display:grid;grid-template-columns:20rem 1fr;gap:64px;align-items:center}
+h1{font:700 2.75rem/3.25rem var(--font);letter-spacing:-.026em;margin-bottom:20px}
+#qr{background:#fff;border-radius:32px;padding:12px;aspect-ratio:1;display:grid;place-items:center;color:#3C3C43;text-align:center;text-wrap:balance}
+#qr svg{width:100%;display:block}#qr span{padding:24px}
+ol{list-style:none;padding:0;counter-reset:n}
+ol li{counter-increment:n;display:flex;gap:14px;padding:7px 0}
+ol li::before{content:counter(n);flex:none;width:1.5rem;height:1.5rem;border-radius:50%;background:#2C2C2E;display:grid;place-items:center;font:600 .8125rem/1 var(--font);letter-spacing:0}
+#alt{margin-top:24px;color:var(--second);font-size:.9375rem;line-height:1.3125rem;letter-spacing:-.01em}
+#pin{display:flex;gap:8px;margin-top:12px}
+#pin b{width:50px;height:60px;display:grid;place-items:center;border-radius:14px;background:#1C1C1E;font:600 1.75rem/1 var(--font);font-feature-settings:"tnum"}
+#pin b:nth-child(4){margin-left:10px}
+h2{margin:32px 0 8px;font:600 1.0625rem/1.375rem var(--font);letter-spacing:-.018em}
+ul{list-style:none;padding:0;border-radius:20px;background:#1C1C1E;overflow:hidden}
+ul li{position:relative;display:flex;align-items:center;gap:16px;min-height:60px;padding:9px 14px 9px 18px}
+ul li+li::before{content:"";position:absolute;top:0;left:18px;right:0;height:1px;background:#54545866}
+ul div{flex:1;min-width:0}ul small{display:block;font:400 .8125rem/1.125rem var(--font);letter-spacing:-.004em;color:var(--second)}
+button{min-height:34px;padding:0 15px;border:0;border-radius:17px;background:#3A3A3C;color:#FF6961;font:600 .9375rem/1.25rem var(--font);letter-spacing:-.012em;cursor:pointer;transition:transform .35s cubic-bezier(.32,.72,0,1),background-color .2s}
+button:hover{background:#48484A}button:active{transform:scale(.95);transition-duration:.08s}button:focus-visible{outline:3px solid #0A84FF;outline-offset:3px}
+@media(max-width:800px){main{grid-template-columns:1fr;gap:36px}#qr{width:100%;max-width:20rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}.closed main{grid-template-columns:minmax(0,34rem);justify-content:center}#gate div{display:flex;gap:10px;margin-top:18px}#own{width:9rem;height:50px;border:0;border-radius:14px;background:#1C1C1E;color:#fff;text-align:center;font:600 1.5rem/1 var(--font);letter-spacing:.3em}#own:focus-visible{outline:3px solid #0A84FF}.go{height:50px;padding:0 22px;border-radius:25px;background:#0A84FF;color:#fff}.go:hover{background:#3395FF}#no{min-height:1.5rem;margin-top:8px;color:#FF6961}#print{margin-top:14px;color:#EBEBF54D;font-size:.75rem;line-height:1.0625rem;word-break:break-word}#lost{margin:10px 2px 0;color:var(--second);font-size:.9375rem;line-height:1.3125rem}</style></head><body><main>
+<div id="qr" role="img" aria-label="Code to scan"></div>
+<div><h1 id="h">Pair your phone</h1>
+<ol id="how"><li>Connect your phone to the same Wi-Fi as this computer.</li><li>Scan the code with its camera and open the link.</li><li id="s3">To keep it handy, choose Add to home screen in the browser menu, or bookmark it.</li></ol>
+<p id="alt"></p><p id="pin" aria-live="polite"></p>
+<p id="print" hidden></p><form id="gate" hidden><p id="why">Only your phone can use this computer. To pair a new one in its place, enter the 4-digit PIN you chose.</p><div><input id="own" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Your 4-digit PIN"><button class="go">Continue</button></div><p id="no" role="alert"></p></form>
+<h2 id="ph" hidden>Your phone</h2><ul id="list"></ul><p id="lost" hidden>Lost the phone or forgot the PIN? Remove it, then pair again and choose a new PIN.</p></div>
+</main><script>
+const $=i=>document.getElementById(i);let last='';
+const digits=p=>{$('pin').replaceChildren(...[...String(p??'')].map(c=>{const b=document.createElement('b');b.textContent=c;return b}))}, post=(u,b={})=>fetch(u,{method:'POST',headers:{'x-obs-remote':'1'},body:JSON.stringify(b)});
+async function go(){try{const t=await(await fetch('/pair/state',{cache:'no-store'})).text();if(t===last)return;last=t;const s=JSON.parse(t);document.body.classList.toggle('closed',!s.open);
+ $('h').textContent=s.open?'Pair your phone':'Private to your phone';$('how').hidden=$('alt').hidden=$('pin').hidden=$('qr').hidden=!s.open;$('gate').hidden=s.open||!s.lock;
+ $('qr').innerHTML=s.qr||'<span>'+(s.pin?'Connect this computer to Wi-Fi.':'Too many wrong codes. A new one appears in a minute.')+'</span>';
+ $('alt').textContent=s.link?'No camera? Open '+s.link+' on it and type this code.':'';digits(s.pin);if(s.tls&&s.open){$('s3').textContent='Follow the steps on the phone. When it asks for a code, type this one:';$('how').after($('pin'));$('alt').textContent=s.link?'No camera? Open '+s.link+' on the phone.':'';$('print').textContent='Certificate fingerprint, if you want to compare it in the phone’s settings: '+s.print.toLowerCase().replaceAll(':','').replace(/(.{8})/g,'$1 ').trim()}$('print').hidden=!s.tls||!s.open;
+ const old=s.tls&&s.phones.some(p=>!p.secure);if(!s.open&&old){$('h').textContent='Encrypt your phone’s connection';$('why').textContent='Your phone still uses the old, unencrypted link. Enter the 4-digit PIN you chose to switch it over.'}
+ $('ph').hidden=$('lost').hidden=!s.phones.length;$('list').replaceChildren(...s.phones.map(p=>{const l=document.createElement('li'),d=document.createElement('div'),m=document.createElement('small'),b=document.createElement('button');m.textContent='Added '+new Date(p.added).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});if(s.tls)m.textContent+=p.secure?', encrypted':', not encrypted yet';d.append(p.name,m);b.textContent='Remove';b.setAttribute('aria-label','Remove '+p.name);b.onclick=async()=>{if(confirm('Remove this phone? It stops working right away and needs to be paired again.')){await post('/pair/remove');go()}};l.append(d,b);return l}));
+}catch{last='';$('qr').innerHTML='<span>The helper isn’t running.</span>';digits()}}
+$('gate').onsubmit=async e=>{e.preventDefault();const r=await post('/pair/open',{pin:$('own').value});$('own').value='';$('no').textContent=r.ok?'':(await r.json()).error;go()};
+go();setInterval(go,2000);
+</script></body></html>

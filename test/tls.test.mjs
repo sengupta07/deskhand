@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import tls from 'node:tls';
+import os from 'node:os';
+import path from 'node:path';
+import { X509Certificate } from 'node:crypto';
+import { mkdtempSync, readdirSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { Auth } from '../auth.mjs';
+import { Lock } from '../lock.mjs';
+import { Power } from '../power.mjs';
+import { createApp, addresses } from '../server.mjs';
+import { makeCert, readCert } from '../make-cert.mjs';
+const LAN = addresses().find(a => !/vEthernet|virtual|vmware|wsl/i.test(a.name))?.address, skip = !LAN && 'no network', NAME = os.hostname().toLowerCase() + '.local';
+const dir = path.join(mkdtempSync(path.join(os.tmpdir(), 'obst-')), 'tls'); makeCert(dir, { ip: LAN }); const cert = readCert(dir);
+async function up(old = false) {
+  const d = mkdtempSync(path.join(os.tmpdir(), 'obst-')), auth = new Auth(path.join(d, 'p')), lock = new Lock(path.join(d, 'l')), obs = Object.assign(new EventEmitter(), { state: () => ({ obs: 'open' }), watch() {} }), typed = [], laptop = Object.assign(new EventEmitter(), { call: async (w, a) => { typed.push([w, a]); return true; } });
+  const key = old && auth.pair(auth.currentPin(), 'Old').token; if (old) lock.choose(auth.phones[0].id, '4821');
+  const srv = createApp({ obs, auth, lock, laptop, port: 1, tls: cert, power: new Power({ obs }), share: {}, later: Object.assign(new EventEmitter(), { state: () => null }), favourites: path.join(d, 'f') }); await new Promise(r => srv.listen(0, '0.0.0.0', r)); const port = srv.address().port;
+  // where it connects to, and whose name it asks for
+  const ask = ({ to = LAN, at = port, name = NAME, open = false, sni = name }, method, url, body, cookie = '') => new Promise(ok => { const r = (open ? http : https).request({ host: to, port: at, method, path: url, agent: false, ...(!open && { ca: cert.ca, servername: net.isIP(sni) ? '' : sni }), headers: { host: `${name}:${port}`, ...(method === 'POST' && { 'x-obs-remote': '1', origin: `http${open ? '' : 's'}://${name}:${port}` }), cookie } }, x => { const b = []; x.on('data', c => b.push(c)); x.on('end', () => { const raw = Buffer.concat(b); let j = null; try { j = JSON.parse(raw); } catch {} ok({ status: x.statusCode, raw, j, set: x.headers['set-cookie']?.[0] ?? '', cookie: x.headers['set-cookie']?.[0].split(';')[0] }); }); }); r.on('error', e => ok({ status: 0, code: e.code })); r.end(body && JSON.stringify(body)); });
+  const safe = (...a) => ask({}, ...a), plain = (...a) => ask({ open: true }, ...a), here = (...a) => ask({ to: '127.0.0.1', name: 'localhost', open: true }, ...a);
+  const live = (enc, cookie, origin) => new Promise(ok => { const s = enc ? tls.connect({ host: LAN, port, servername: NAME, ca: cert.ca }) : net.connect(port, LAN); let b = ''; const end = () => { ok(b.slice(9, 12)); s.destroy(); }; s.on('error', end); s.on('close', end); s.on('data', x => { b += x.toString('latin1'); end(); }); s.write(`GET /api/live HTTP/1.1\r\nHost: ${NAME}:${port}\r\nOrigin: ${origin ?? (enc ? 'https' : 'http')}://${NAME}:${port}\r\nCookie: ${cookie}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`); });
+  return { auth, lock, typed, port, ask, safe, plain, here, live, old: key && 'obsremote=' + key, code: async () => (await here('GET', '/pair/state')).j.pin, close: () => { srv.closeAllConnections(); srv.close(); } };
+}
+test('the certificate is good for this computer only, and the key that signed it is gone', { skip }, () => { const c = new X509Certificate(cert.cert), ca = new X509Certificate(cert.ca); assert.deepEqual(readdirSync(dir).sort(), ['ca.crt', 'cert.crt', 'key.pem']); assert.ok(c.verify(ca.publicKey)); assert.equal(c.subjectAltName, `DNS:${NAME}, IP Address:${LAN}`); assert.equal(c.ca, false); assert.ok(!c.checkPrivateKey || c.checkPrivateKey((awaitKey()))); assert.ok(ca.raw.includes(Buffer.from([0x55, 0x1d, 0x1e, 0x01, 0x01, 0xff])), 'limited by name, and that limit is not optional'); });
+import { createPrivateKey } from 'node:crypto'; const awaitKey = () => createPrivateKey(cert.key);
+test('a phone paired the old way keeps working until it is switched, then the open link is dead', { skip }, async () => { const a = await up(true); assert.equal((await a.plain('GET', '/api/state', null, a.old)).status, 200); assert.equal(await a.live(false, a.old), '101'); assert.equal((await a.safe('GET', '/api/state', null, a.old.replace('obs', '__Host-obs'))).status, 0, 'its key is not taken over to the other link');
+  assert.equal((await a.here('GET', '/pair/state')).j.open, false); assert.equal((await a.here('POST', '/pair/open', { pin: '4821' })).status, 200); const pin = await a.code();
+  for (const u of ['/secure', '/cert']) assert.equal((await a.plain('GET', u)).status, 200, u); assert.ok((await a.plain('GET', '/cert')).raw.equals(cert.ca)); assert.ok(!(await a.plain('GET', '/secure')).raw.includes(pin), 'the code is never on the open page');
+  for (const u of ['/', '/app.js', '/api/ping', '/api/state', '/pair']) assert.equal((await a.plain('GET', u)).status, 0, u); assert.equal((await a.plain('POST', '/api/pair', { pin })).status, 0); assert.equal((await a.here('POST', '/api/pair', { pin })).status, 403);
+  assert.equal((await a.safe('GET', '/')).status, 200); const r = await a.safe('POST', '/api/pair', { pin, name: 'New' }); assert.equal(r.status, 200); assert.match(r.set, /^__Host-obsremote=[\w-]+; Path=\/; Secure; HttpOnly; SameSite=Strict/); assert.equal(a.lock.has(), false, 'a new PIN is chosen over the new link');
+  for (const u of ['/', '/secure', '/cert', '/api/state']) { assert.equal((await a.plain('GET', u, null, a.old)).status, 0, u); assert.equal((await a.plain('GET', u, null, r.cookie.replace('__Host-', ''))).status, 0, u); } assert.equal(await a.live(false, r.cookie.replace('__Host-', '')), '');
+  assert.equal((await a.safe('GET', '/api/state', null, r.cookie)).status, 200); assert.equal(await a.live(true, r.cookie), '101'); assert.equal(await a.live(true, r.cookie, 'http'), '403'); a.close(); });
+test('a stranger learns nothing, not even the computer’s name', { skip }, async () => { const a = await up(), pin = await a.code(), c = (await a.safe('POST', '/api/pair', { pin })).cookie;
+  const peek = servername => new Promise(ok => { const s = tls.connect({ host: LAN, port: a.port, servername, rejectUnauthorized: false }); s.on('secureConnect', () => { ok(s.getPeerCertificate().subject?.CN ?? 'connected'); s.destroy(); }); s.on('error', () => ok(null)); s.on('close', () => ok(null)); }); assert.equal(await peek(''), null); assert.equal(await peek('example.com'), null); assert.equal(await peek(NAME), NAME);
+  for (const u of ['/', '/api/ping', '/api/state', '/secure', '/cert']) { assert.equal((await a.safe('GET', u)).status, 0, u); assert.equal((await a.plain('GET', u)).status, 0, u); } assert.equal((await a.ask({ name: LAN }, 'GET', '/', null, c)).status, 0); assert.equal((await a.safe('GET', '/', null, c)).status, 200); a.close(); });
+test('a phone that only finds the number keeps working by number', { skip }, async () => { const a = await up(), pin = await a.code(), r = await a.ask({ name: LAN }, 'POST', '/api/pair', { pin }); assert.equal(r.status, 200); assert.equal(a.auth.phones[0].byIp, true); assert.equal((await a.ask({ name: LAN }, 'GET', '/api/state', null, r.cookie)).status, 200); a.close(); });
+test('someone who records the whole conversation finds none of it', { skip }, async () => { const a = await up(), seen = [], tap = net.createServer(s => { const t = net.connect(a.port, LAN); for (const [x, y] of [[s, t], [t, s]]) { x.on('data', d => { seen.push(d); y.write(d); }); x.on('error', () => {}); x.on('close', () => y.destroy()); } }); await new Promise(r => tap.listen(0, '127.0.0.1', r)); const via = { to: '127.0.0.1', at: tap.address().port }, pin = await a.code();
+  const r = await a.ask(via, 'POST', '/api/pair', { pin, name: 'Mine' }); await a.ask(via, 'POST', '/api/pin', { pin: '7351' }, r.cookie); assert.equal((await a.ask(via, 'POST', '/api/type', { text: 'my secret words' }, r.cookie)).status, 200); assert.deepEqual(a.typed, [['type', { text: 'my secret words' }]]);
+  const all = Buffer.concat(seen).toString('latin1'); assert.ok(all.length > 2000); for (const x of [pin, r.cookie.split('=')[1], '7351"', 'secret', '/api/', 'obsremote']) assert.ok(!all.includes(x), x); a.close(); tap.close(); });

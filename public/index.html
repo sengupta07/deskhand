@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Deskhand</title>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body data-s="loading" data-tab="record">
+<main id="remote">
+  <header>
+    <div><h1 class="large cut" id="title">Connecting</h1><p class="sub cut" id="sub" role="status">Looking for your computer</p></div>
+    <button class="round press" id="relock" type="button" aria-label="Lock again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="5" y="10.500" width="14" height="10" rx="2.600"/><path d="M8 10.500V7.600a4 4 0 0 1 8 0v2.900"/></svg></button>
+  </header>
+  <div class="away" id="away"><div class="veil" id="note" role="status" hidden></div></div>
+
+  <section class="view" id="record" role="tabpanel" aria-labelledby="tab-record">
+    <fieldset class="seg parts"><legend class="vh">Recording</legend><div><i></i><label><input type="radio" name="Recording" value="main">Record</label><label><input type="radio" name="Recording" value="picture">Picture<b class="dot" id="dotPic" hidden><span class="vh">needs attention</span></b></label><label><input type="radio" name="Recording" value="sound">Sound<b class="dot" id="dotSnd" hidden><span class="vh">needs attention</span></b></label><label><input type="radio" name="Recording" value="extras">Extras</label></div></fieldset>
+    <div class="part record" id="main">
+      <p class="timer" id="timer" role="timer">0:00</p>
+      <button class="shutter" id="key" type="button" disabled><svg viewBox="0 0 122 122" aria-hidden="true"><circle cx="61" cy="61" r="57" pathLength="1" style="stroke-linecap:butt"/></svg><i></i></button>
+      <p class="sub" id="do" aria-hidden="true"></p>
+      <div class="quick" id="quick" hidden><button class="pillet press" id="markNow" type="button"></button><button class="pillet press" id="clipNow" type="button"></button></div>
+    </div>
+    <div class="part" id="picture" hidden>
+  <section class="stage" id="stage" aria-label="Preview">
+    <canvas id="pic" width="640" height="360" role="img" aria-label="What OBS will record"></canvas>
+    <div class="veil" id="veil" role="status"></div>
+    <button class="round glass press" id="again" type="button" aria-label="Restart camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg></button>
+  </section>
+  <fieldset class="seg" id="seg" hidden><legend class="vh">Scene</legend><div id="scenes"><i></i></div></fieldset>
+      <div class="list flat" id="picList" hidden></div>
+    </div>
+    <div class="part" id="extras" hidden>
+      <div class="list flat" id="replayBox"></div>
+      <button class="btn headline press" id="saveClip" type="button" hidden></button>
+      <p class="foot cap" id="clipText" hidden></p>
+      <div class="list flat" id="timerBox"></div>
+      <p class="foot cap" id="markCap"></p>
+      <div class="list flat" id="markBox" hidden></div>
+      <div class="list flat" id="obsBox"></div>
+    </div>
+    <div class="part" id="sound" hidden>
+      <div class="list flat" id="sndList" hidden></div>
+      <section class="stage" id="sndOff"><div class="veil" id="sndVeil" role="status"></div></section>
+    </div>
+  </section>
+
+  <section class="view" id="media" role="tabpanel" aria-labelledby="tab-media" hidden>
+    <div class="art" aria-hidden="true"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.2l10-2v12.3"/><ellipse class="f" cx="6.6" cy="17.7" rx="3" ry="2.5"/><ellipse class="f" cx="16.6" cy="15.7" rx="3" ry="2.5"/></svg><img id="cover" alt=""></div></div>
+    <div class="song"><h2 class="cut" id="song">Nothing is playing</h2><p class="sub cut" id="artist">Start something on the computer</p></div>
+    <div class="run" id="run" aria-hidden="true"><i></i></div>
+    <div class="keys3"><button class="press" id="prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M21 6.200v11.600c0 .900-1 1.400-1.700.900L12 13.300v4.500c0 .900-1 1.400-1.700.900l-7.800-5.800a1.100 1.100 0 0 1 0-1.800l7.800-5.800c.7-.5 1.700 0 1.700.900v4.500l7.300-5.400c.7-.5 1.700 0 1.700.900z"/></svg></button><button class="press main" id="toggle" type="button" aria-label="Play"></button><button class="press" id="next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 6.200v11.600c0 .900 1 1.400 1.700.900l7.300-5.400v4.500c0 .900 1 1.400 1.700.900l7.800-5.800a1.100 1.100 0 0 0 0-1.800l-7.800-5.800c-.7-.5-1.700 0-1.700.900v4.500L4.700 5.300C4 4.800 3 5.300 3 6.200z"/></svg></button></div>
+    <div class="vol" id="vol"><button class="round press" id="mute" type="button" aria-label="Mute" aria-pressed="false"></button><input id="level" type="range" min="0" max="100" aria-label="Volume"><output class="sub" id="levelText"></output></div>
+    <div class="list flat" id="outList"></div>
+  </section>
+
+  <section class="view" id="control" role="tabpanel" aria-labelledby="tab-control" hidden>
+    <fieldset class="seg parts"><legend class="vh">Control</legend><div><i></i><label><input type="radio" name="Control" value="pad">Touchpad</label><label><input type="radio" name="Control" value="desk">Screen</label><label><input type="radio" name="Control" value="open">Open</label><label><input type="radio" name="Control" value="slides">Slides</label></div></fieldset>
+    <div class="part" id="pad">
+      <div class="pad" id="surface" aria-label="Touchpad" role="application"><p class="sub">Slide to move, tap to click. Two fingers scroll, or tap with two for a right click. Tap, then hold and slide to drag.</p></div>
+      <div class="clicks"><button class="headline" id="leftBtn" type="button">Left</button><button class="headline" id="rightBtn" type="button">Right</button></div>
+    </div>
+    <div class="part" id="desk" hidden>
+      <div class="desk" id="glass" role="application" aria-label="The computer's screen. Tap to click, slide to scroll."><canvas id="deskPic" width="16" height="9"></canvas><i class="spot" id="spot"></i><div class="veil" id="deskVeil" role="status"></div>
+        <div class="deskBtns" id="deskBtns"><button class="round glass press" id="deskType" type="button" aria-label="Keyboard"></button><button class="round glass press" id="deskBig" type="button" aria-label="Full screen"></button></div></div>
+      <fieldset class="seg" id="deskSeg" hidden><legend class="vh">Screen</legend><div id="deskList"><i></i></div></fieldset>
+      <p class="foot deskTip" id="deskTip">Tap to click, slide to scroll, pinch to zoom. Hold for a right click, or hold and slide to drag.</p>
+    </div>
+    <div class="typing-bar" id="typebar">
+      <textarea class="field" id="typer" rows="1" placeholder="Types on the computer as you go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type on the computer" hidden></textarea>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="part" id="slides" hidden>
+      <div class="deck"><button class="headline press" data-key="left" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l-9 9 9 9"/></svg>Back</button><button class="headline next press" data-key="right" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l9 9-9 9"/></svg>Next slide</button></div>
+      <div class="pair2"><button class="btn plain headline press" data-key="f5" type="button">Start</button><button class="btn plain headline press" data-key="black" type="button">Black</button><button class="btn plain headline press" data-key="esc" type="button">End</button></div>
+    </div>
+    <div class="part" id="open" hidden>
+      <p class="foot cap">Routines</p><div class="rounds" id="rounds"></div>
+      <p class="foot cap" id="winCap">Open now</p><div class="list flat" id="wins"></div>
+      <p class="foot cap">Buttons</p><div class="grid" id="grid"></div><button class="textbtn body" id="edit" type="button" hidden>Edit</button></div>
+  </section>
+
+  <section class="view" id="share" role="tabpanel" aria-labelledby="tab-share" hidden>
+    <fieldset class="seg parts"><legend class="vh">Share</legend><div><i></i><label><input type="radio" name="Share" value="text">Text</label><label><input type="radio" name="Share" value="files">Files</label></div></fieldset>
+    <div class="part" id="text">
+      <p class="foot cap">To the computer</p>
+      <textarea class="field" id="words" rows="4" placeholder="Paste or type text or a link" aria-label="Text to send"></textarea>
+      <div class="pair2"><button class="btn headline press" id="toClip" type="button" disabled>Copy to computer</button><button class="btn plain headline press" id="toWeb" type="button" hidden>Open link</button></div>
+      <p class="foot cap">From the computer</p>
+      <div class="got body" id="got" hidden></div>
+      <div class="pair2"><button class="btn plain headline press" id="fromClip" type="button">Get copied text</button><button class="btn headline press" id="keepIt" type="button" hidden>Copy to this device</button></div>
+    </div>
+    <div class="part" id="files" hidden>
+      <label class="btn headline press"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11 12 4.500l6.500 6.500"/></svg>Send files to computer<input class="vh" id="pick" type="file" multiple></label>
+      <div class="list flat" id="sending" hidden></div>
+      <div class="list flat" id="shots"></div>
+      <p class="foot cap" id="where">Get a file from the computer</p>
+      <div class="list flat" id="browse"></div>
+    </div>
+  </section>
+
+  <section class="view" id="laptop" role="tabpanel" aria-labelledby="tab-laptop" hidden>
+    <fieldset class="seg parts"><legend class="vh">Laptop</legend><div><i></i><label><input type="radio" name="Laptop" value="status">Status</label><label><input type="radio" name="Laptop" value="apps">Apps</label><label><input type="radio" name="Laptop" value="power">Power</label></div></fieldset>
+    <div class="part two" id="status"><div class="list flat" id="stats"></div><div class="list flat" id="disks"></div></div>
+    <div class="part" id="apps" hidden><p class="foot cap">Working hardest right now</p><div class="list flat" id="busy"></div></div>
+    <div class="part" id="power" hidden>
+      <div class="plan" id="plan" hidden><div><p class="headline cut" id="planTitle"></p><p class="foot" id="planText"></p></div><button class="small press" id="unplan" type="button" style="margin:0">Cancel</button></div>
+      <div class="list flat" id="powers"></div>
+    </div>
+  </section>
+
+  <section class="gate" id="gate" aria-label="PIN" hidden></section>
+
+  <nav class="tabs glass" role="tablist" aria-label="Sections">
+    <button id="tab-record" role="tab" type="button" aria-controls="record"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="f" cx="12" cy="12" r="5"/></svg>Record<b class="dot" id="dotRec" hidden><span class="vh">recording</span></b></button>
+    <button id="tab-media" role="tab" type="button" aria-controls="media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.2l10-2v12.3"/><ellipse class="f" cx="6.6" cy="17.7" rx="3" ry="2.5"/><ellipse class="f" cx="16.6" cy="15.7" rx="3" ry="2.5"/></svg>Media</button>
+    <button id="tab-control" role="tab" type="button" aria-controls="control"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M5.2 3.6 19.700 10c.8.400.7 1.500-.1 1.700l-5.700 1.700-2.300 5.600c-.3.800-1.500.800-1.700-.1L3.900 4.800c-.2-.800.600-1.500 1.300-1.200z" stroke="currentColor"/></svg>Control</button>
+    <button id="tab-share" role="tab" type="button" aria-controls="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M3.500 9.200 8 4.700l4.500 4.500M16 4v15M11.500 14.800l4.500 4.500 4.500-4.500"/></svg>Share</button>
+    <button id="tab-laptop" role="tab" type="button" aria-controls="laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.500" y="4.500" width="15" height="10.500" rx="2"/><path d="M2 19h20"/></svg>Computer</button>
+  </nav>
+</main>
+
+<button class="banner glass" id="err" type="button" role="alert" hidden><span id="errIcon"></span><span class="sub" id="errText" style="color:var(--label)"></span></button>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetName">
+  <div class="grab"></div>
+  <div class="top"><span></span><h2 class="headline" id="sheetName"></h2><button class="x press" id="done" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button></div>
+  <div id="picks"></div>
+</dialog>
+
+<dialog class="goodbye" id="bye" aria-label="Are you sure?">
+  <div class="slide" id="slide"><span aria-hidden="true" id="slideText"></span><button id="thumb" type="button" aria-label="Turn off now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8M7.1 6.6a7.5 7.5 0 1 0 9.8 0"/></svg></button></div>
+  <p class="sub" id="why"></p>
+  <div class="cancel"><button class="x press" id="keep" type="button" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button><p class="foot" aria-hidden="true" style="color:var(--label)">Cancel</p></div>
+</dialog>
+
+<main class="pair" id="pair" hidden>
+  <img src="/icon-192.png" alt="">
+  <h1 class="large">Pair this device</h1>
+  <p class="body">On the computer, open Deskhand from the Start menu and type the code it shows.</p>
+  <form id="form">
+    <div class="pin" id="boxes"><b></b><b></b><b></b><b></b><b></b><b></b><input id="pin" aria-label="Six-digit PIN" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required></div>
+    <button class="go headline press">Pair</button>
+    <p class="foot bad" id="perr" role="alert"></p>
+  </form>
+</main>
+<script src="/app.js"></script>
+<script src="/tabs.js"></script>
+<script src="/extras.js"></script>
+</body>
+</html>
