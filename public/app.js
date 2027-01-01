@@ -34,6 +34,7 @@ const line = (cls, t, tag = 'span') => { const e = make(tag, cls); e.textContent
 async function api(u, b) {
   let r, j; try { r = await (b === undefined ? fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(20000) }) : post(u, b)); j = await r.json(); } catch { throw new Error('The computer didn’t get that. Check the Wi-Fi and try again.'); }
   if (r.status === 401) { showPair(); throw new Error('This device is not paired any more.'); }
+  if (r.status === 423 && st?.anywhere?.far) { trying = 0; begin(); throw Object.assign(new Error(j.error), { locked: true }); }
   if (r.status === 423) { if (st?.pin) st.pin.open = false; draw(); throw Object.assign(new Error(j.error), { locked: true }); }
   if (!r.ok) throw new Error(j.error); return j;
 }
@@ -256,7 +257,7 @@ function draw() {
   extra?.(); extra2?.();
 }
 let planned, heading, gate, extra, extra2; // from tabs.js
-function take(x) { st = x; got = seen = Date.now(); draw(); }
+function take(x) { if (x.shut) return showFront(x); st = x; got = seen = Date.now(); draw(); }
 let errT;
 function fail(m, good) { const e = $('err'); text($('errText'), m); e.classList.toggle('good', !!good); $('errIcon').innerHTML = svg(good ? ICON.ok : WARN); e.classList.remove('out'); e.hidden = false; clearTimeout(errT); errT = setTimeout(unfail, good ? 2500 : 12000); }
 const WARN = '<path class="f" d="M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.6M12 16.9v.1" stroke="#1C1C1E" stroke-width="2.2"/>';
@@ -312,10 +313,16 @@ async function begin() {
   try {
     const r = await fetch('/api/state', { cache: 'no-store', signal: AbortSignal.timeout(2900) });
     if (r.status === 401) return showPair();
-    $('pair').hidden = true; $('remote').hidden = false; take(await r.json()); listen(); connect();
+    const j = await r.json(); if (j.shut) return showFront(j); $('pair').hidden = $('front').hidden = true; $('remote').hidden = false; take(j); listen(); connect();
   } catch {}
 }
 const cells = () => { const v = $('pin').value; $('boxes').querySelectorAll('b').forEach((b, i) => { text(b, v[i] ?? ''); b.className = i === Math.min(v.length, 5) ? 'at' : ''; }); };
+// Opened from outside the home: nothing is shown, not even whether it is recording, before the PIN.
+function showFront(j) {
+  es?.close(); hang(); stats = null; $('remote').hidden = $('pair').hidden = true; if (!$('front').hidden) return; st = { ...j, anywhere: { far: true } }; $('front').hidden = false; body.dataset.s = 'ready';
+  if (j.pin.set) pinPad($('frontGate'), () => { $('front').hidden = true; $('frontGate').replaceChildren(); trying = 0; begin(); }); else { const say = make('div', 'say'); say.append(line('headline', 'Choose a PIN at home first', 'h2'), line('sub', 'Away from home, this only opens with your PIN.', 'p')); $('frontGate').replaceChildren(say); }
+}
+setInterval(async () => { if ($('front').hidden || document.hidden) return; try { const r = await fetch('/api/state', { cache: 'no-store' }); if (r.ok && !(await r.json()).shut && !$('front').hidden) { $('front').hidden = true; trying = 0; begin(); } } catch {} }, 3000); // back home: no PIN needed after all
 function showPair() { es?.close(); hang(); $('remote').hidden = true; $('pair').hidden = false; body.dataset.s = 'ready'; cells(); }
 let pairing = false;
 async function pair(pin) {
@@ -329,7 +336,7 @@ async function pair(pin) {
 }
 $('pin').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); cells(); if (e.target.value.length === 6) pair(e.target.value); };
 $('form').onsubmit = e => { e.preventDefault(); pair($('pin').value); };
-document.addEventListener('visibilitychange', () => { if ($('remote').hidden) return; if (document.hidden) { es?.close(); released?.(); hang(); if (tab === 'record') show('record', 'main'); } else { trying = 0; begin(); } }); // nothing is sent to a phone in a pocket
+document.addEventListener('visibilitychange', () => { if (!$('front').hidden) { if (!document.hidden) { $('front').hidden = true; trying = 0; begin(); } return; } if ($('remote').hidden) return; if (document.hidden) { es?.close(); released?.(); hang(); if (tab === 'record') show('record', 'main'); } else { trying = 0; begin(); } }); // nothing is sent to a phone in a pocket
 const remark = () => { for (const b of document.querySelectorAll('.seg>div')) { b.dataset.at = ''; mark(b); } }; let released;
 addEventListener('resize', remark); document.fonts?.ready.then(remark);
 setInterval(() => { if (!$('remote').hidden) { draw(); if (st) connect(); see(); if (!document.hidden && (!st || es?.readyState === 2 || Date.now() - seen > 9000)) begin(); } }, 250);

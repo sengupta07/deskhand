@@ -12,9 +12,9 @@ import { EventEmitter } from 'node:events';
 import { Auth } from '../auth.mjs';
 import { Lock } from '../lock.mjs';
 import { Power } from '../power.mjs';
-import { createApp, addresses } from '../server.mjs';
+import { createApp, addresses, mainAddress } from '../server.mjs';
 import { makeCert, readCert } from '../make-cert.mjs';
-const LAN = addresses().find(a => !/vEthernet|virtual|vmware|wsl/i.test(a.name))?.address, skip = !LAN && 'no network', NAME = os.hostname().toLowerCase() + '.local';
+const LAN = mainAddress(), skip = !LAN && 'no network', NAME = os.hostname().toLowerCase() + '.local';
 const dir = path.join(mkdtempSync(path.join(os.tmpdir(), 'obst-')), 'tls'); makeCert(dir, { ip: LAN }); const cert = readCert(dir);
 async function up(old = false) {
   const d = mkdtempSync(path.join(os.tmpdir(), 'obst-')), auth = new Auth(path.join(d, 'p')), lock = new Lock(path.join(d, 'l')), obs = Object.assign(new EventEmitter(), { state: () => ({ obs: 'open' }), watch() {} }), typed = [], laptop = Object.assign(new EventEmitter(), { call: async (w, a) => { typed.push([w, a]); return true; } });

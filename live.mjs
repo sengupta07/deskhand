@@ -33,7 +33,7 @@ export function socket(req, sock, { message, closed }) {
   return { say: o => send(1, JSON.stringify(o)), picture: b => send(2, b), end };
 }
 
-export function device(req, sock, { phone, routes, lock, obs, laptop, screens, log = () => {}, gone = () => {} }) {
+export function device(req, sock, { phone, routes, lock, obs, laptop, screens, barred = () => false, log = () => {}, gone = () => {} }) {
   let seeing = false, widths = null, shape = '', shaped = '', pumping = false, over = false, size = 0, quick = 0, last = null, lastAt = 0, wake = null, toldAt = 0; const sent = [], held = new Set(), moves = [];
   const input = async (u, b) => {
     const route = routes[`POST ${u}`]; if (!route) return;
@@ -50,7 +50,7 @@ export function device(req, sock, { phone, routes, lock, obs, laptop, screens, l
       }
       if ('see' in m) { // true: what OBS records. { screen: 0 }: the computer's own screen, which needs the PIN
         const n = m.see?.screen, want = m.see === true ? 'obs' : Number.isInteger(n) && n >= 0 && n < 16 ? n : false;
-        if (want !== false && want !== 'obs' && !lock.use(phone.id)) { seeing = false; return line.say({ locked: true }); }
+        if (want !== false && (want === 'obs' ? barred() : !lock.use(phone.id))) { seeing = false; return line.say({ locked: true }); }
         seeing = want; last = null; moves.length = 0; line.say({ now: want === false ? null : want }); wake?.(); if (seeing !== false) pump(); }
     },
     closed: () => { // never leave a mouse button pressed because the Wi-Fi went away
@@ -69,7 +69,7 @@ export function device(req, sock, { phone, routes, lock, obs, laptop, screens, l
       if (sent.length >= 3) { await new Promise(r => { wake = r; setTimeout(r, 4000); }); wake = null; if (sent.length && Date.now() - sent[0] > 4000) sent.length = 0; next = performance.now(); continue; }
       const rate = obs.rate?.() ?? { gap: 33, size: 0 }, [w, q] = SIZES[Math.max(size, rate.size)];
       try {
-        const from = seeing, b = from === 'obs' ? await obs.frame(w, q, rate.gap * .6) : await desk(from, rate); if (over) break; if (from !== seeing) { last = null; continue; }
+        if (barred()) throw Object.assign(new Error('Locked.'), { locked: true }); const from = seeing, b = from === 'obs' ? await obs.frame(w, q, rate.gap * .6) : await desk(from, rate); if (over) break; if (from !== seeing) { last = null; continue; }
         if (last?.equals(b)) { if (Date.now() - lastAt > 800) { lastAt = Date.now(); line.say({ same: true }); } }
         else { last = b; lastAt = Date.now(); if (shape === shaped) moves.push(lastAt); shaped = shape; sent.push(lastAt); line.picture(b); }
       } catch (e) { last = null; if (e.locked) { seeing = false; line.say({ locked: true }); break; } line.say({ nothing: true }); await nap(700); }

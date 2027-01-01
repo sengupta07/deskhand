@@ -9,7 +9,7 @@ export const player = id => PLAYERS.find(([r]) => r.test(id))?.[1] ?? (id.split(
 export const webAddress = s => { s = String(s ?? '').trim(); if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s; let u; try { u = new URL(s); } catch { } if (!u || !/^https?:$/.test(u.protocol) || !/\.|^localhost$/.test(u.hostname) || u.username || u.password) throw new Error('That isn’t a web address.'); return u; };
 const num = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 
-export function more({ obs, laptop, power, lock, share, later, favourites, routines, changed = () => {}, log = () => {} }) {
+export function more({ obs, laptop, power, lock, share, later, favourites, routines, away, changed = () => {}, log = () => {} }) {
   let favs = []; try { favs = JSON.parse(readFileSync(favourites, 'utf8')); } catch { }
   const keep = () => { writeFileSync(favourites + '.tmp', JSON.stringify(favs)); renameSync(favourites + '.tmp', favourites); };
   let apps = null, appsAt = 0; const icons = new Map();
@@ -68,6 +68,7 @@ export function more({ obs, laptop, power, lock, share, later, favourites, routi
     'GET /api/status': { run: () => laptop.call('status') },
     'GET /api/apps': { run: () => laptop.call('apps') },
     'POST /api/close': { pin: true, run: b => { if (/obs64\.exe$/i.test(b.key) && b.force !== true) return obs.close(path => laptop.call('quit', { path }, 20000)).then(() => ({ closed: true, name: 'OBS Studio' })); if (/obs64\.exe$/i.test(b.key) && obs.state().recording) throw new Error('OBS is recording. Stop that first.'); return laptop.call('close', { key: String(b.key), force: b.force === true }, 15000); } },
+    ...(away && { 'POST /api/away-off': { pin: true, state: true, run: () => away.turn(false) } }),
     'POST /api/lock': { run: () => ok(laptop.call('lock')) },
     'POST /api/dark': { run: b => ok(laptop.call('dark', { on: b.on === true })) },
     'POST /api/off': { state: true, run: () => power.turnOff() },

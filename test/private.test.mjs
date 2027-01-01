@@ -9,9 +9,9 @@ import { EventEmitter } from 'node:events';
 import { Auth } from '../auth.mjs';
 import { Lock } from '../lock.mjs';
 import { Power } from '../power.mjs';
-import { createApp, addresses } from '../server.mjs';
+import { createApp, addresses, mainAddress } from '../server.mjs';
 // Asks through this computer's own network address, so the helper sees a device on the Wi-Fi and not the computer itself.
-const LAN = addresses().find(a => !/vEthernet|virtual|vmware|wsl/i.test(a.name))?.address, skip = !LAN && 'no network';
+const LAN = mainAddress(), skip = !LAN && 'no network';
 async function up() {
   const d = mkdtempSync(path.join(os.tmpdir(), 'obsp-')), auth = new Auth(path.join(d, 'p')), lock = new Lock(path.join(d, 'l')), obs = Object.assign(new EventEmitter(), { state: () => ({ obs: 'open' }), watch() {} }), laptop = Object.assign(new EventEmitter(), { call: async () => true });
   const srv = createApp({ obs, auth, lock, laptop, port: 1, power: new Power({ obs }), share: {}, later: Object.assign(new EventEmitter(), { state: () => null }), favourites: path.join(d, 'f') }); await new Promise(r => srv.listen(0, '0.0.0.0', r)); const port = srv.address().port;

@@ -107,7 +107,7 @@
 
   <section class="view" id="laptop" role="tabpanel" aria-labelledby="tab-laptop" hidden>
     <fieldset class="seg parts"><legend class="vh">Laptop</legend><div><i></i><label><input type="radio" name="Laptop" value="status">Status</label><label><input type="radio" name="Laptop" value="apps">Apps</label><label><input type="radio" name="Laptop" value="power">Power</label></div></fieldset>
-    <div class="part two" id="status"><div class="list flat" id="stats"></div><div class="list flat" id="disks"></div></div>
+    <div class="part two" id="status"><div class="list flat" id="stats"></div><div class="list flat" id="disks"></div><div class="list flat" id="anywhere" hidden></div></div>
     <div class="part" id="apps" hidden><p class="foot cap">Working hardest right now</p><div class="list flat" id="busy"></div></div>
     <div class="part" id="power" hidden>
       <div class="plan" id="plan" hidden><div><p class="headline cut" id="planTitle"></p><p class="foot" id="planText"></p></div><button class="small press" id="unplan" type="button" style="margin:0">Cancel</button></div>
@@ -150,6 +150,7 @@
     <p class="foot bad" id="perr" role="alert"></p>
   </form>
 </main>
+<main class="front" id="front" hidden><section class="gate" id="frontGate" aria-label="PIN"></section></main>
 <script src="/app.js"></script>
 <script src="/tabs.js"></script>
 <script src="/extras.js"></script>

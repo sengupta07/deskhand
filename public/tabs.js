@@ -50,7 +50,7 @@ function pinPad(box, done) {
 let gated = '';
 gate = shut => { const want = shut ? 'pin' + st.pin?.set : ''; $('gate').hidden = !shut; $('relock').hidden = !st?.pin?.open || !['control', 'share'].includes(tab) || ['loading', 'lost', 'off'].includes(view); if (gated === want) return; gated = want; if (shut) { stopTyping(); trail = []; $('got').hidden = $('keepIt').hidden = true; text($('got'), ''); $('browse').replaceChildren(); pinPad($('gate'), () => {}); } else $('gate').replaceChildren(); };
 $('relock').onclick = () => act('/api/relock');
-document.addEventListener('keydown', e => { if (!$('gate').hidden && /^(\d|Backspace)$/.test(e.key)) { const b = $('gate').querySelectorAll('.nums button'); b[e.key === 'Backspace' ? 10 : e.key === '0' ? 9 : e.key - 1]?.click(); } });
+document.addEventListener('keydown', e => { const g = [$('gate'), $('frontGate')].find(x => x.offsetParent && x.querySelector('.nums')); if (g && /^(\d|Backspace)$/.test(e.key)) { const b = g.querySelectorAll('.nums button'); b[e.key === 'Backspace' ? 10 : e.key === '0' ? 9 : e.key - 1]?.click(); } });
 
 /* ---------- media ---------- */
 let sound = null, holdLevel = 0, cover = null;

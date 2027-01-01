@@ -279,3 +279,5 @@ dialog:focus{outline:0}
   .part.two{display:grid;grid-template-columns:1fr 1fr;align-items:start;align-content:start}.rounds{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:repeat(auto-fill,minmax(6rem,1fr))}.art div{max-height:26rem}
 }
 @media (hover:hover) and (pointer:fine){.press{cursor:pointer}.pad{cursor:crosshair}}
+
+.front{min-height:100dvh;display:grid;place-items:center;padding:24px max(20px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom))}.front[hidden]{display:none}.front .gate{width:100%;position:static}

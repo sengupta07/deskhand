@@ -1,6 +1,6 @@
 # Deskhand
 
-Use your phone as a private remote for your Windows laptop, over your own Wi-Fi. No app to install on the phone, no account.
+Use your phone as a private remote for your Windows laptop, over your own Wi-Fi. Nothing to install on the phone, and no account.
 
 **[Download Deskhand.zip](https://github.com/sengupta07/deskhand/releases/latest/download/Deskhand.zip)**
 
@@ -18,6 +18,15 @@ Use this link, not the green Code button. That one only has the source code.
 
 You need both devices on the same Wi-Fi. Deskhand is tested on Windows 11 with an Android phone; the iPhone steps are there but not tested yet. If OBS Studio is missing, setup offers to install it. Only recording needs it.
 
+### Away from home (optional)
+
+To use it over mobile data too, say yes when setup offers Tailscale. It's a free app that makes a private tunnel between your phone and your laptop, so nothing is opened to the internet.
+
+1. Setup installs it on the laptop and opens the sign-in page. Use your own account.
+2. The steps on your phone include a link to the Tailscale app. Sign in with the same account.
+
+You can also add it later: open **Deskhand** from the Start menu. The page shows a tick for each step that is done, and a button for the next one.
+
 ## What it does
 
 - **Record:** start and stop OBS, switch scene, screen, camera and microphone, and save instant replays.
@@ -29,7 +38,7 @@ You need both devices on the same Wi-Fi. Deskhand is tested on Windows 11 with a
 ## Who can use it
 
 - One phone only: the one you paired. Nothing else on the network gets an answer.
-- It works on your own Wi-Fi only, and doesn't use any online service.
+- It works on your own Wi-Fi only, unless you turn on **Away from home**. Then only your paired phone gets through the tunnel, and it shows nothing before your PIN. Five wrong PINs turn it off.
 - Your laptop makes its own certificate. The key that signed it is destroyed right after.
 - Control, files and closing apps need your PIN.
 

@@ -9,6 +9,8 @@ import { Lock } from './lock.mjs';
 import { Share } from './share.mjs';
 import { Later } from './later.mjs';
 import { Screens } from './screens.mjs';
+import { spawn } from 'node:child_process';
+import { Away } from './away.mjs';
 import { readCert, makeCert } from './make-cert.mjs';
 import { createApp, mainAddress } from './server.mjs';
 
@@ -25,9 +27,10 @@ const obs = new Obs({
 const laptop = new Laptop({ exe: path.join(here, 'laptop', 'laptop.exe'), notes: path.join(data, 'brightness.txt'), log });
 const power = new Power({ obs, off: () => laptop.keeps === false ? shutDown() : hibernate(), sleep: () => laptop.call('sleep'), log }), later = new Later({ laptop, power, log });
 const certs = path.join(data, 'tls'), renew = ips => { makeCert(certs, { ips }); log('new certificate'); return readCert(certs); };
+let asked = 0; const guide = () => { if (Date.now() - asked < 4000) return; asked = Date.now(); spawn('cmd.exe', ['/c', 'start "Deskhand" powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -Away'], { cwd: here, windowsHide: true, windowsVerbatimArguments: true, stdio: 'ignore' }).on('error', e => log(e.message)); };
 const server = createApp({ obs, power, auth: new Auth(path.join(data, 'phones.json')), port: PORT, log, laptop, later, lock: new Lock(path.join(data, 'pin.json')),
   share: new Share({ folders: () => laptop.call('folders') }), favourites: path.join(data, 'favourites.json'), routines: path.join(data, 'routines.json'),
-  screens: new Screens({ exe: laptop.exe, log }), renew, tls: readCert(certs) ?? renew([mainAddress()].filter(Boolean)) });
+  screens: new Screens({ exe: laptop.exe, log }), away: new Away({ file: path.join(data, 'away.json'), log }), renew, guide, tls: readCert(certs) ?? renew([mainAddress()].filter(Boolean)) });
 server.on('error', e => { log(e.code === 'EADDRINUSE' ? 'already running' : 'server: ' + e.message); process.exit(e.code === 'EADDRINUSE' ? 0 : 1); });
 server.listen(PORT, '0.0.0.0', () => { log('helper started'); obs.start(); laptop.start();
   laptop.call('power').then(p => { laptop.keeps = p.hibernate; if (!p.hibernate) log('no hibernate here, so turning off shuts down'); }).catch(() => {}); });
